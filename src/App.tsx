@@ -13,6 +13,17 @@ import { aestheticIds, type AestheticId } from './types'
 type Screen = 'landing' | 'quiz' | 'result'
 type AnswerMap = Record<string, string>
 type ScoreMap = Record<AestheticId, number>
+
+const resultBuyingGuides = {
+  'cozy-minimalist': { slug: 'bedside-storage-under-12-inches', title: 'Bedside storage under 12 inches', reason: 'Leave room to walk while keeping the things you reach for every night close by.' },
+  'clean-girl': { slug: 'desks-under-36-inches', title: 'Compact desks under 36 inches', reason: 'Find a slim surface for study or makeup with enough room to pull out your chair.' },
+  'dark-academia': { slug: 'desks-under-36-inches', title: 'Compact desks under 36 inches', reason: 'Check the surface depth for books and a reading lamp before setting up a study nook.' },
+  'soft-girl': { slug: 'bedside-storage-under-12-inches', title: 'Bedside storage under 12 inches', reason: 'Make room for your lamp and bedtime essentials without crowding the side of the bed.' },
+  'modern-boho': { slug: 'bedside-storage-under-12-inches', title: 'Bedside storage under 12 inches', reason: 'Compare shelves, caddies, and narrow surfaces that can keep more of the floor open.' },
+  'moody-maximalist': { slug: 'narrow-dressers-under-24-inches', title: 'Narrow dressers under 24 inches', reason: 'Give colorful accents a dedicated surface and check that the drawers can fully open.' },
+} satisfies Record<AestheticId, { slug: string; title: string; reason: string }>
+
+const layoutKitId = 'room-aesthetic-starter-kit'
 const initialDirectStart = shouldStartImmediately()
 let directStartTracked = false
 
@@ -300,9 +311,9 @@ function App() {
                   href={amazonSearchUrl(item.search)}
                   target="_blank"
                   rel="sponsored noreferrer"
-                  onClick={() => trackEvent(TRACKING_EVENTS.affiliateProductClicked, { location: 'result_edit', result: result.id, product_category: item.id, position: index + 1, destination: 'amazon', link_type: 'search', search_term: item.search, click_target: 'cta' })}
+                  onClick={() => trackEvent(TRACKING_EVENTS.affiliateProductClicked, { screen: 'result', location: 'result_edit', result: result.id, product_category: item.id, product_name: item.name, position: index + 1, destination: 'amazon', link_type: 'search', search_term: item.search, click_target: 'cta' })}
                 >
-                  Browse this category <span aria-hidden="true">↗</span>
+                  Browse on Amazon <span aria-hidden="true">↗</span>
                 </a>
               </article>
             ))}
@@ -416,6 +427,7 @@ function ResultNextStep({ resultName, resultId, productUrl, picks }: {
 }) {
   const [selectedPickIndex, setSelectedPickIndex] = useState(0)
   const selectedPick = picks[selectedPickIndex] ?? picks[0]
+  const guide = resultBuyingGuides[resultId]
 
   const choosePriority = (index: number) => {
     setSelectedPickIndex(index)
@@ -429,30 +441,39 @@ function ResultNextStep({ resultName, resultId, productUrl, picks }: {
 
   return <section className="result-next-step" aria-labelledby="result-next-step-heading" data-track-section="result_next_step">
     <div className="result-next-step-heading">
-      <span className="eyebrow">Your result is the direction—not the shopping list</span>
-      <h2 id="result-next-step-heading">Choose one useful next step.</h2>
-      <p>Keep the {resultName} look, but solve the room plan or your biggest daily gap before buying decorative extras.</p>
+      <h2 id="result-next-step-heading">Plan your {resultName} room</h2>
+      <p>Check what fits first, then pick one change you’ll use every day.</p>
+    </div>
+    <div className="result-buying-guide">
+      <div>
+        <span className="eyebrow">Free buying guide</span>
+        <h3>{guide.title}</h3>
+        <p>{guide.reason}</p>
+      </div>
+      <a className="secondary-button" href={`./articles/${guide.slug}/?shop_from=result_buying_guide`} onClick={() => trackEvent('article_link_click', {
+        screen: 'result',
+        location: 'result_buying_guide',
+        result: resultId,
+        article_slug: guide.slug,
+        click_target: 'buying_guide',
+      }, { pinterest: false })}>Read the size guide <span aria-hidden="true">→</span></a>
     </div>
     <div className="result-next-step-grid">
       <article className="result-choice result-choice-primary">
-        <span>Best for the whole room</span>
-        <h3>Build a measured plan</h3>
-        <p>{productContent.quickOutcome}</p>
-        <div className="result-choice-proof"><span>4 layouts</span><span>Budget workbook</span><span>$7 once</span></div>
-        <a className="primary-button" href={productUrl} target="_blank" rel="noreferrer" onClick={() => trackEvent(TRACKING_EVENTS.productCtaClicked, { location: 'result_early_choice', result: resultId, destination: 'gumroad', product_name: SITE_CONFIG.productName, price_usd: 7, choice: 'whole_room_plan' })}>Build My Room Plan <span>↗</span></a>
+        <h3>Plan the whole room</h3>
+        <p>Use four measured layout examples, a {resultName} style recipe, and an editable budget workbook to decide what to buy first.</p>
+        <a className="primary-button" href={productUrl} target="_blank" rel="noreferrer" onClick={() => trackEvent(TRACKING_EVENTS.productCtaClicked, { screen: 'result', location: 'result_early_choice', result: resultId, destination: 'gumroad', product_id: layoutKitId, product_name: SITE_CONFIG.productName, price_usd: 7, choice: 'whole_room_plan' })}>See the $7 kit on Gumroad <span aria-hidden="true">↗</span></a>
       </article>
       <article className="result-choice">
-        <span>Best for one quick improvement</span>
-        <h3>What is the room missing most?</h3>
+        <h3>Choose one piece to shop for</h3>
         <div className="result-priority-tabs" aria-label="Choose your biggest room gap">
           {picks.map((pick, index) => <button key={pick.id} className={selectedPickIndex === index ? 'active' : ''} aria-pressed={selectedPickIndex === index} onClick={() => choosePriority(index)}>{pick.name}</button>)}
         </div>
-        <p><strong>Start with {selectedPick.name.toLowerCase()}.</strong> {selectedPick.description} Compare the dimensions and current listing details before buying.</p>
-        <a key={selectedPick.id} className="secondary-button" href={amazonSearchUrl(selectedPick.search)} target="_blank" rel="sponsored noreferrer" onClick={() => trackEvent(TRACKING_EVENTS.affiliateProductClicked, { location: 'result_early_choice', result: resultId, product_category: selectedPick.id, position: selectedPickIndex + 1, destination: 'amazon', link_type: 'search', search_term: selectedPick.search, click_target: 'cta', choice: 'priority_selected_item' })}>Compare this category <span>↗</span></a>
-        <small>Affiliate link. Prices and availability may change.</small>
+        <p>{selectedPick.description} Check the listing dimensions before buying.</p>
+        <small>As an Amazon Associate I earn from qualifying purchases.</small>
+        <a className="secondary-button" href={amazonSearchUrl(selectedPick.search)} target="_blank" rel="sponsored noreferrer" onClick={() => trackEvent(TRACKING_EVENTS.affiliateProductClicked, { screen: 'result', location: 'result_early_choice', result: resultId, product_category: selectedPick.id, product_name: selectedPick.name, position: selectedPickIndex + 1, destination: 'amazon', link_type: 'search', search_term: selectedPick.search, click_target: 'cta', choice: 'priority_selected_item' })}>Compare on Amazon <span aria-hidden="true">↗</span></a>
       </article>
     </div>
-    <a className="result-free-path" href="./articles/" onClick={() => trackEvent('article_link_click', { location: 'result_early_choice', article_slug: 'articles-index', result: resultId, click_target: 'free_alternative' }, { pinterest: false })}>Not ready to shop? Use the free measured guides first →</a>
   </section>
 }
 
@@ -495,7 +516,7 @@ function FreeValueSection({ onStartQuiz }: { onStartQuiz: () => void }) {
 function ResultProductSection({ resultName, resultId, bestFor, productUrl }: { resultName: string; resultId: AestheticId; bestFor: readonly string[]; productUrl: string }) {
   return <section className="result-product result-product-upgraded" data-track-section="result_gumroad_offer">
     <div className="result-product-image"><img src={productImages.cover} alt="Small Bedroom Layout and Shopping Kit preview" loading="lazy" /><span>Real pages shown</span></div>
-    <div><span className="eyebrow">Your practical next step</span><h2>{productContent.resultHeadline}</h2><p>{productContent.resultDescription} Use the {resultName} recipe, then pick the closest layout and budget path.</p><div className="vibe-row">{bestFor.map((item) => <span key={item}>{item}</span>)}</div><div className="product-proof"><span>24 pages</span><span>Editable workbook</span><span>30-day guarantee</span></div><a className="primary-button" href={productUrl} target="_blank" rel="noreferrer" onClick={() => trackEvent(TRACKING_EVENTS.productCtaClicked, { location: 'result_after_plan', result: resultId, destination: 'gumroad', product_name: SITE_CONFIG.productName, price_usd: 7 })}>{productContent.buttonLabel} <span>↗</span></a><small>{productContent.priceNote}</small></div>
+    <div><span className="eyebrow">Your practical next step</span><h2>{productContent.resultHeadline}</h2><p>{productContent.resultDescription} Use the {resultName} recipe, then pick the closest layout and budget path.</p><div className="vibe-row">{bestFor.map((item) => <span key={item}>{item}</span>)}</div><div className="product-proof"><span>24 pages</span><span>Editable workbook</span><span>30-day guarantee</span></div><a className="primary-button" href={productUrl} target="_blank" rel="noreferrer" onClick={() => trackEvent(TRACKING_EVENTS.productCtaClicked, { screen: 'result', location: 'result_after_plan', result: resultId, destination: 'gumroad', product_id: layoutKitId, product_name: SITE_CONFIG.productName, price_usd: 7 })}>{productContent.buttonLabel} <span>↗</span></a><small>{productContent.priceNote}</small></div>
   </section>
 }
 

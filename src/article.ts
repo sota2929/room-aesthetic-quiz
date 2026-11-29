@@ -17,6 +17,8 @@ const articleCategories: Record<string, string> = {
   'dorm-room-shopping-plan-under-300': 'dorm_budget',
 }
 const articleCategory = articleCategories[articleSlug] || 'room_guides'
+const shopFrom = new URLSearchParams(window.location.search).get('shop_from')
+const upstreamLocation = shopFrom === 'result_buying_guide' || shopFrom === 'clearance_furniture' ? shopFrom : undefined
 
 captureAttribution()
 initializeTracking({
@@ -38,21 +40,26 @@ document.querySelectorAll<HTMLAnchorElement>('[data-track-link]').forEach((link)
     const productCard = link.closest<HTMLElement>('.product-card')
     const productCards = productCard ? Array.from(productCard.parentElement?.querySelectorAll('.product-card') ?? []) : []
     const productPosition = productCard ? productCards.indexOf(productCard) + 1 : 0
-    trackEvent(link.dataset.event || 'article_link_click', {
+    const eventName = link.dataset.event || 'article_link_click'
+    const amazonClick = eventName === TRACKING_EVENTS.affiliateProductClicked
+    const gumroadClick = eventName === TRACKING_EVENTS.productCtaClicked
+    const productName = link.dataset.productName || productCard?.querySelector('h3')?.textContent?.trim()
+    trackEvent(eventName, {
       article_slug: articleSlug,
       location: link.dataset.location || 'article',
       click_target: link.dataset.trackLink || 'link',
       destination: link.dataset.destination || new URL(link.href, window.location.href).hostname,
+      ...(link.dataset.articleTarget ? { article_target: link.dataset.articleTarget } : {}),
+      ...(upstreamLocation && (amazonClick || gumroadClick) ? { upstream_location: upstreamLocation } : {}),
+      ...(link.dataset.productId ? { product_id: link.dataset.productId } : {}),
       ...(link.dataset.productCategory ? { product_category: link.dataset.productCategory } : {}),
       ...(link.dataset.searchTerm ? { search_term: link.dataset.searchTerm } : {}),
       ...(link.dataset.asin ? { product_asin: link.dataset.asin } : {}),
       ...(productPosition ? { product_position: productPosition } : {}),
       ...(link.dataset.asin ? { link_type: 'product_detail' } : link.dataset.amazonSearch ? { link_type: 'amazon_search' } : {}),
       click_text: link.textContent?.trim().slice(0, 100) || 'unlabeled_link',
-      ...(productCard?.querySelector('h3')?.textContent?.trim()
-        ? { product_name: productCard.querySelector('h3')?.textContent?.trim() }
-        : {}),
-    }, { pinterest: link.dataset.event === TRACKING_EVENTS.affiliateProductClicked })
+      ...(productName ? { product_name: productName } : {}),
+    }, { pinterest: amazonClick })
   })
 })
 
