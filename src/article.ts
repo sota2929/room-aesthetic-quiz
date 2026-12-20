@@ -18,7 +18,9 @@ const articleCategories: Record<string, string> = {
 }
 const articleCategory = articleCategories[articleSlug] || 'room_guides'
 const shopFrom = new URLSearchParams(window.location.search).get('shop_from')
-const upstreamLocation = shopFrom === 'result_buying_guide' || shopFrom === 'clearance_furniture' ? shopFrom : undefined
+const upstreamLocation = shopFrom === 'result_buying_guide' || shopFrom === 'clearance_furniture' || shopFrom === 'clearance_hero'
+  ? shopFrom
+  : undefined
 
 captureAttribution()
 initializeTracking({
@@ -26,6 +28,7 @@ initializeTracking({
   article_slug: articleSlug,
   article_category: articleCategory,
   content_group: articleCategory,
+  ...(upstreamLocation ? { upstream_location: upstreamLocation } : {}),
 })
 
 // Preserve the original Pinterest campaign through the article → Gumroad hop.
@@ -49,7 +52,7 @@ document.querySelectorAll<HTMLAnchorElement>('[data-track-link]').forEach((link)
       location: link.dataset.location || 'article',
       click_target: link.dataset.trackLink || 'link',
       destination: link.dataset.destination || new URL(link.href, window.location.href).hostname,
-      ...(link.dataset.articleTarget ? { article_target: link.dataset.articleTarget } : {}),
+      ...(link.dataset.articleTarget ? { article_target: link.dataset.articleTarget, link_url: link.href } : {}),
       ...(upstreamLocation && (amazonClick || gumroadClick) ? { upstream_location: upstreamLocation } : {}),
       ...(link.dataset.productId ? { product_id: link.dataset.productId } : {}),
       ...(link.dataset.productCategory ? { product_category: link.dataset.productCategory } : {}),
@@ -63,8 +66,8 @@ document.querySelectorAll<HTMLAnchorElement>('[data-track-link]').forEach((link)
   })
 })
 
-const article = document.querySelector<HTMLElement>('[data-article]')
-if (article && 'IntersectionObserver' in window) {
+const sections = document.querySelectorAll<HTMLElement>('[data-article-section]')
+if (sections.length && 'IntersectionObserver' in window) {
   const sectionsSeen = new Set<string>()
   const observer = new IntersectionObserver((entries) => {
     entries.forEach((entry) => {
@@ -80,7 +83,7 @@ if (article && 'IntersectionObserver' in window) {
       observer.unobserve(entry.target)
     })
   }, { threshold: 0.35 })
-  article.querySelectorAll<HTMLElement>('[data-article-section]').forEach((section) => observer.observe(section))
+  sections.forEach((section) => observer.observe(section))
 }
 
 document.querySelectorAll<HTMLAnchorElement>('[data-amazon-search]').forEach((link) => {
